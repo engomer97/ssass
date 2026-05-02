@@ -1,0 +1,1526 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام إدارة الصيانة CMMS</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, Arial, sans-serif; background: #f0f2f5; }
+
+        /* Login */
+        .login-container { display: flex; justify-content: center; align-items: center; height: 100vh; background: linear-gradient(135deg, #1a237e 0%, #3949ab 100%); }
+        .login-box { background: white; padding: 40px; border-radius: 16px; box-shadow: 0 20px 60px rgba(0,0,0,0.3); width: 400px; }
+        .login-box h1 { color: #1a237e; margin-bottom: 10px; text-align: center; }
+        .login-box p { color: #666; text-align: center; margin-bottom: 30px; }
+        .form-group { margin-bottom: 20px; }
+        .form-group label { display: block; margin-bottom: 8px; color: #333; font-weight: 600; }
+        .form-group input, .form-group select { width: 100%; padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 15px; transition: border-color 0.3s; }
+        .form-group input:focus, .form-group select:focus { border-color: #3949ab; outline: none; }
+        .btn { width: 100%; padding: 14px; border: none; border-radius: 8px; font-size: 16px; font-weight: 600; cursor: pointer; transition: all 0.3s; }
+        .btn-primary { background: #3949ab; color: white; }
+        .btn-primary:hover { background: #1a237e; }
+        .btn-success { background: #4caf50; color: white; }
+        .btn-success:hover { background: #388e3c; }
+        .btn-danger { background: #f44336; color: white; }
+        .btn-warning { background: #ff9800; color: white; }
+        .btn-info { background: #2196f3; color: white; }
+
+        /* Layout */
+        .app-container { display: none; }
+        .sidebar { position: fixed; right: 0; top: 0; width: 260px; height: 100vh; background: #1a237e; color: white; padding: 20px 0; overflow-y: auto; z-index: 100; }
+        .sidebar-header { padding: 0 20px 20px; border-bottom: 1px solid rgba(255,255,255,0.1); text-align: center; }
+        .sidebar-header h2 { font-size: 20px; margin-bottom: 5px; }
+        .sidebar-header span { font-size: 12px; opacity: 0.8; }
+        .nav-menu { list-style: none; padding: 20px 0; }
+        .nav-item { padding: 12px 20px; cursor: pointer; transition: all 0.3s; display: flex; align-items: center; gap: 10px; }
+        .nav-item:hover, .nav-item.active { background: rgba(255,255,255,0.1); border-right: 3px solid #ff9800; }
+        .nav-item i { width: 24px; text-align: center; }
+
+        .main-content { margin-right: 260px; padding: 20px; }
+        .top-bar { background: white; padding: 15px 25px; border-radius: 12px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+        .user-info { display: flex; align-items: center; gap: 10px; }
+        .user-avatar { width: 40px; height: 40px; border-radius: 50%; background: #3949ab; color: white; display: flex; align-items: center; justify-content: center; font-weight: bold; }
+
+        /* Cards */
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px; margin-bottom: 25px; }
+        .stat-card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+        .stat-card h3 { color: #666; font-size: 14px; margin-bottom: 8px; }
+        .stat-card .value { font-size: 32px; font-weight: bold; color: #1a237e; }
+        .stat-card .change { font-size: 12px; margin-top: 5px; }
+        .change.up { color: #4caf50; }
+        .change.down { color: #f44336; }
+
+        /* Tables */
+        .card { background: white; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 20px; overflow: hidden; }
+        .card-header { padding: 20px 25px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; }
+        .card-header h3 { color: #1a237e; font-size: 18px; }
+        .card-body { padding: 20px 25px; }
+        .table { width: 100%; border-collapse: collapse; }
+        .table th, .table td { padding: 12px 15px; text-align: right; border-bottom: 1px solid #eee; }
+        .table th { background: #f8f9fa; font-weight: 600; color: #555; font-size: 13px; text-transform: uppercase; }
+        .table tr:hover { background: #f8f9fa; }
+        .badge { padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; }
+        .badge-pending { background: #fff3e0; color: #e65100; }
+        .badge-progress { background: #e3f2fd; color: #1565c0; }
+        .badge-done { background: #e8f5e9; color: #2e7d32; }
+        .badge-hold { background: #fce4ec; color: #c2185b; }
+        .badge-critical { background: #ffebee; color: #c62828; }
+        .badge-high { background: #fff3e0; color: #ef6c00; }
+        .badge-medium { background: #fffde7; color: #f9a825; }
+        .badge-low { background: #e8f5e9; color: #388e3c; }
+
+        /* Workflow */
+        .workflow-container { display: flex; align-items: center; gap: 0; margin: 30px 0; overflow-x: auto; padding: 10px; }
+        .workflow-step { display: flex; flex-direction: column; align-items: center; min-width: 140px; position: relative; }
+        .step-circle { width: 50px; height: 50px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 18px; border: 3px solid #ddd; background: white; color: #999; z-index: 2; }
+        .step-circle.active { border-color: #3949ab; background: #3949ab; color: white; box-shadow: 0 0 0 4px rgba(57,73,171,0.2); }
+        .step-circle.completed { border-color: #4caf50; background: #4caf50; color: white; }
+        .step-circle.hold { border-color: #f44336; background: #f44336; color: white; }
+        .step-label { margin-top: 10px; font-size: 13px; color: #666; font-weight: 600; text-align: center; }
+        .step-assignee { margin-top: 4px; font-size: 11px; color: #3949ab; }
+        .step-date { margin-top: 2px; font-size: 10px; color: #999; }
+        .workflow-connector { flex: 1; height: 3px; background: #e0e0e0; min-width: 30px; margin-top: -25px; position: relative; top: -12px; }
+        .workflow-connector.completed { background: #4caf50; }
+        .workflow-connector.active { background: linear-gradient(90deg, #4caf50 50%, #e0e0e0 50%); }
+
+        /* Modal */
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; justify-content: center; align-items: center; }
+        .modal-overlay.active { display: flex; }
+        .modal { background: white; border-radius: 16px; width: 90%; max-width: 700px; max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,0.3); }
+        .modal-header { padding: 20px 25px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; }
+        .modal-header h3 { color: #1a237e; }
+        .close-btn { background: none; border: none; font-size: 24px; cursor: pointer; color: #999; }
+        .modal-body { padding: 25px; }
+        .modal-footer { padding: 15px 25px; border-top: 1px solid #eee; display: flex; justify-content: flex-end; gap: 10px; }
+
+        /* Form Elements */
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px; }
+        .form-group-full { margin-bottom: 15px; }
+        .form-group-full label { display: block; margin-bottom: 8px; color: #333; font-weight: 600; font-size: 14px; }
+        .form-group-full input, .form-group-full select, .form-group-full textarea { width: 100%; padding: 10px 12px; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 14px; font-family: inherit; }
+        .form-group-full textarea { resize: vertical; min-height: 80px; }
+        .form-group-full input:focus, .form-group-full select:focus, .form-group-full textarea:focus { border-color: #3949ab; outline: none; }
+
+        /* Tabs */
+        .tabs { display: flex; border-bottom: 2px solid #eee; margin-bottom: 20px; }
+        .tab { padding: 12px 20px; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -2px; font-weight: 600; color: #666; transition: all 0.3s; }
+        .tab.active { color: #3949ab; border-bottom-color: #3949ab; }
+        .tab:hover { color: #3949ab; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+
+        /* SLA Config */
+        .sla-item { background: #f8f9fa; padding: 15px; border-radius: 8px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+        .sla-info h4 { color: #333; margin-bottom: 4px; }
+        .sla-info p { color: #666; font-size: 13px; }
+
+        /* Performance */
+        .performance-card { background: white; padding: 20px; border-radius: 12px; margin-bottom: 15px; border-right: 4px solid #3949ab; }
+        .perf-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+        .perf-name { font-size: 18px; font-weight: bold; color: #1a237e; }
+        .perf-role { font-size: 12px; color: #666; background: #e3f2fd; padding: 2px 10px; border-radius: 12px; }
+        .perf-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; }
+        .perf-stat { text-align: center; padding: 10px; background: #f8f9fa; border-radius: 8px; }
+        .perf-stat-value { font-size: 24px; font-weight: bold; color: #3949ab; }
+        .perf-stat-label { font-size: 12px; color: #666; margin-top: 4px; }
+        .rating { color: #ff9800; font-size: 18px; }
+
+        /* Timeline */
+        .timeline { position: relative; padding-right: 30px; }
+        .timeline::before { content: ''; position: absolute; right: 8px; top: 0; bottom: 0; width: 2px; background: #e0e0e0; }
+        .timeline-item { position: relative; margin-bottom: 20px; padding-right: 20px; }
+        .timeline-dot { position: absolute; right: -26px; top: 4px; width: 16px; height: 16px; border-radius: 50%; background: #3949ab; border: 3px solid white; box-shadow: 0 0 0 2px #3949ab; }
+        .timeline-dot.completed { background: #4caf50; box-shadow: 0 0 0 2px #4caf50; }
+        .timeline-dot.hold { background: #f44336; box-shadow: 0 0 0 2px #f44336; }
+        .timeline-content { background: #f8f9fa; padding: 12px 15px; border-radius: 8px; }
+        .timeline-title { font-weight: 600; color: #333; margin-bottom: 4px; }
+        .timeline-meta { font-size: 12px; color: #666; }
+
+        /* Priority Colors */
+        .priority-critical { border-right: 4px solid #c62828; }
+        .priority-high { border-right: 4px solid #ef6c00; }
+        .priority-medium { border-right: 4px solid #f9a825; }
+        .priority-low { border-right: 4px solid #388e3c; }
+
+        .hidden { display: none !important; }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .sidebar { width: 100%; height: auto; position: relative; }
+            .main-content { margin-right: 0; }
+            .form-row { grid-template-columns: 1fr; }
+            .stats-grid { grid-template-columns: 1fr; }
+            .workflow-container { flex-direction: column; }
+            .workflow-connector { display: none; }
+        }
+
+        /* Animations */
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .fade-in { animation: fadeIn 0.3s ease; }
+
+        /* Toast */
+        .toast-container { position: fixed; top: 20px; left: 20px; z-index: 2000; }
+        .toast { background: #333; color: white; padding: 12px 20px; border-radius: 8px; margin-bottom: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.2); animation: fadeIn 0.3s ease; display: flex; align-items: center; gap: 10px; }
+        .toast.success { background: #4caf50; }
+        .toast.error { background: #f44336; }
+    </style>
+</head>
+<body>
+
+<!-- Login Screen -->
+<div class="login-container" id="loginScreen">
+    <div class="login-box">
+        <h1>🔧 نظام إدارة الصيانة</h1>
+        <p>CMMS - Computerized Maintenance Management System</p>
+        <div class="form-group">
+            <label>نوع المستخدم</label>
+            <select id="loginRole">
+                <option value="admin">👨‍💼 مدير النظام (Admin)</option>
+                <option value="engineer">👷 مهندس</option>
+                <option value="technician">🔧 فني</option>
+                <option value="user">👤 مستخدم</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>البريد الإلكتروني</label>
+            <input type="email" id="loginEmail" placeholder="admin@cmms.com" value="admin@cmms.com">
+        </div>
+        <div class="form-group">
+            <label>كلمة المرور</label>
+            <input type="password" id="loginPassword" placeholder="••••••" value="admin123">
+        </div>
+        <button class="btn btn-primary" onclick="login()">تسجيل الدخول</button>
+        <p style="margin-top: 15px; font-size: 12px; color: #999;">
+            للتجربة: Admin (admin@cmms.com / admin123)<br>
+            User (user@cmms.com / user123)
+        </p>
+    </div>
+</div>
+
+<!-- Main App -->
+<div class="app-container" id="appContainer">
+    <!-- Sidebar -->
+    <div class="sidebar">
+        <div class="sidebar-header">
+            <h2>🔧 CMMS Pro</h2>
+            <span id="userRoleDisplay">مدير النظام</span>
+        </div>
+        <ul class="nav-menu" id="navMenu">
+            <!-- Dynamic based on role -->
+        </ul>
+        <div style="padding: 20px; border-top: 1px solid rgba(255,255,255,0.1);">
+            <div class="nav-item" onclick="logout()">
+                <span>🚪</span> تسجيل الخروج
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="main-content">
+        <!-- Top Bar -->
+        <div class="top-bar">
+            <div>
+                <h2 id="pageTitle">لوحة التحكم</h2>
+            </div>
+            <div class="user-info">
+                <div>
+                    <div style="font-weight: 600;" id="userName">Admin</div>
+                    <div style="font-size: 12px; color: #666;" id="userRole">مدير النظام</div>
+                </div>
+                <div class="user-avatar" id="userAvatar">A</div>
+            </div>
+        </div>
+
+        <!-- Dashboard View -->
+        <div id="view-dashboard" class="view-section">
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <h3>📋 إجمالي البلاغات</h3>
+                    <div class="value" id="statTotal">0</div>
+                    <div class="change up">+12% عن الشهر الماضي</div>
+                </div>
+                <div class="stat-card">
+                    <h3>⏳ قيد الانتظار</h3>
+                    <div class="value" id="statPending">0</div>
+                    <div class="change down">-5% عن الأسبوع الماضي</div>
+                </div>
+                <div class="stat-card">
+                    <h3>🔧 قيد التنفيذ</h3>
+                    <div class="value" id="statProgress">0</div>
+                    <div class="change up">+8% نشاط أعلى</div>
+                </div>
+                <div class="stat-card">
+                    <h3>✅ المغلقة</h3>
+                    <div class="value" id="statClosed">0</div>
+                    <div class="change up">معدل إغلاق ممتاز</div>
+                </div>
+                <div class="stat-card">
+                    <h3>⚠️ متجاوزة الـ SLA</h3>
+                    <div class="value" id="statOverdue">0</div>
+                    <div class="change down">يحتاج attention</div>
+                </div>
+                <div class="stat-card">
+                    <h3>⏱️ متوسط وقت الإصلاح</h3>
+                    <div class="value" id="statAvgTime">0h</div>
+                    <div class="change up">ضمن المستهدف</div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h3>📊 آخر البلاغات</h3>
+                    <button class="btn btn-primary" style="width: auto; padding: 8px 20px;" onclick="showView('workorders')">عرض الكل</button>
+                </div>
+                <div class="card-body">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>رقم البلاغ</th>
+                                <th>العنوان</th>
+                                <th>الأولوية</th>
+                                <th>الحالة</th>
+                                <th>الفني</th>
+                                <th>المهندس</th>
+                                <th>المرحلة</th>
+                                <th>الإجراء</th>
+                            </tr>
+                        </thead>
+                        <tbody id="dashboardWorkorders">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Work Orders View -->
+        <div id="view-workorders" class="view-section hidden">
+            <div class="card">
+                <div class="card-header">
+                    <h3>📋 بلاغات الصيانة</h3>
+                    <div>
+                        <button class="btn btn-success" style="width: auto; padding: 8px 20px;" onclick="openNewWorkorderModal()">+ بلاغ جديد</button>
+                        <button class="btn btn-info" style="width: auto; padding: 8px 20px;" onclick="exportWorkorders()">📤 تصدير Excel</button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div style="margin-bottom: 15px; display: flex; gap: 10px;">
+                        <input type="text" placeholder="بحث..." style="padding: 8px 12px; border: 2px solid #e0e0e0; border-radius: 8px; flex: 1;" id="searchWorkorders" onkeyup="filterWorkorders()">
+                        <select style="padding: 8px 12px; border: 2px solid #e0e0e0; border-radius: 8px;" id="filterStatus" onchange="filterWorkorders()">
+                            <option value="">كل الحالات</option>
+                            <option value="pending">قيد الانتظار</option>
+                            <option value="progress">قيد التنفيذ</option>
+                            <option value="hold">متوقف</option>
+                            <option value="done">مكتمل</option>
+                        </select>
+                    </div>
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>رقم البلاغ</th>
+                                <th>العنوان</th>
+                                <th>النوع</th>
+                                <th>الأولوية</th>
+                                <th>الحالة</th>
+                                <th>الفني</th>
+                                <th>المهندس</th>
+                                <th>تاريخ الإنشاء</th>
+                                <th>الإجراء</th>
+                            </tr>
+                        </thead>
+                        <tbody id="workordersTable">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Work Order Detail View -->
+        <div id="view-workorder-detail" class="view-section hidden">
+            <div style="margin-bottom: 15px;">
+                <button class="btn" style="width: auto; padding: 8px 20px; background: #eee;" onclick="showView('workorders')">← رجوع</button>
+            </div>
+            <div class="card">
+                <div class="card-header">
+                    <div>
+                        <h3 id="detailTitle">تفاصيل البلاغ #WO-001</h3>
+                        <span id="detailSubtitle" style="color: #666; font-size: 14px;">تم الإنشاء: 2024-01-15</span>
+                    </div>
+                    <div id="detailActions">
+                        <!-- Dynamic actions -->
+                    </div>
+                </div>
+                <div class="card-body">
+                    <!-- Workflow -->
+                    <h4 style="margin-bottom: 15px; color: #1a237e;">🔄 مراحل سير العمل</h4>
+                    <div class="workflow-container" id="workflowSteps">
+                        <!-- Dynamic -->
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 20px;">
+                        <div>
+                            <h4 style="margin-bottom: 15px; color: #1a237e;">📋 معلومات البلاغ</h4>
+                            <div style="background: #f8f9fa; padding: 15px; border-radius: 8px;">
+                                <div style="margin-bottom: 10px;"><strong>الوصف:</strong> <span id="detailDesc"></span></div>
+                                <div style="margin-bottom: 10px;"><strong>الموقع:</strong> <span id="detailLocation"></span></div>
+                                <div style="margin-bottom: 10px;"><strong>نوع المشكلة:</strong> <span id="detailType"></span></div>
+                                <div style="margin-bottom: 10px;"><strong>الأولوية:</strong> <span id="detailPriority"></span></div>
+                                <div style="margin-bottom: 10px;"><strong>الـ SLA:</strong> <span id="detailSLA"></span></div>
+                                <div><strong>الوقت المتبقي:</strong> <span id="detailTimeLeft"></span></div>
+                            </div>
+                        </div>
+                        <div>
+                            <h4 style="margin-bottom: 15px; color: #1a237e;">👥 الفريق</h4>
+                            <div style="background: #f8f9fa; padding: 15px; border-radius: 8px;">
+                                <div style="margin-bottom: 10px;"><strong>الفني المسؤول:</strong> <span id="detailTechnician"></span></div>
+                                <div style="margin-bottom: 10px;"><strong>المهندس المتابع:</strong> <span id="detailEngineer"></span></div>
+                                <div style="margin-bottom: 10px;"><strong>الطالب:</strong> <span id="detailRequester"></span></div>
+                                <div><strong>حالة التنفيذ:</strong> <span id="detailStatus"></span></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Timeline -->
+                    <h4 style="margin: 25px 0 15px; color: #1a237e;">📅 سجل الأحداث</h4>
+                    <div class="timeline" id="detailTimeline">
+                        <!-- Dynamic -->
+                    </div>
+
+                    <!-- Actions for technician/engineer -->
+                    <div id="workorderActions" style="margin-top: 25px; padding-top: 20px; border-top: 2px solid #eee;">
+                        <!-- Dynamic based on role and status -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Admin Config View -->
+        <div id="view-config" class="view-section hidden">
+            <div class="tabs">
+                <div class="tab active" onclick="switchTab('tab-sla')">⏱️ إعدادات SLA</div>
+                <div class="tab" onclick="switchTab('tab-types')">🏷️ أنواع المشاكل</div>
+                <div class="tab" onclick="switchTab('tab-users')">👥 المستخدمين والصلاحيات</div>
+                <div class="tab" onclick="switchTab('tab-workflow')">🔄 مراحل العمل</div>
+            </div>
+
+            <div id="tab-sla" class="tab-content active">
+                <div class="card">
+                    <div class="card-header">
+                        <h3>⏱️ إعدادات SLA (اتفاقية مستوى الخدمة)</h3>
+                        <button class="btn btn-success" style="width: auto; padding: 8px 20px;" onclick="openAddSLAModal()">+ إضافة SLA</button>
+                    </div>
+                    <div class="card-body" id="slaList">
+                        <!-- Dynamic -->
+                    </div>
+                </div>
+            </div>
+
+            <div id="tab-types" class="tab-content">
+                <div class="card">
+                    <div class="card-header">
+                        <h3>🏷️ أنواع المشاكل والأعطال</h3>
+                        <button class="btn btn-success" style="width: auto; padding: 8px 20px;" onclick="openAddTypeModal()">+ نوع جديد</button>
+                    </div>
+                    <div class="card-body">
+                        <table class="table">
+                            <thead>
+                                <tr><th>النوع</th><th>الوصف</th><th>الـ SLA الافتراضي</th><th>الإجراء</th></tr>
+                            </thead>
+                            <tbody id="typesTable">
+                                <!-- Dynamic -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div id="tab-users" class="tab-content">
+                <div class="card">
+                    <div class="card-header">
+                        <h3>👥 إدارة المستخدمين والصلاحيات</h3>
+                        <button class="btn btn-success" style="width: auto; padding: 8px 20px;" onclick="openAddUserModal()">+ مستخدم جديد</button>
+                    </div>
+                    <div class="card-body">
+                        <table class="table">
+                            <thead>
+                                <tr><th>الاسم</th><th>البريد</th><th>الدور</th><th>التخصص</th><th>الحالة</th><th>الصلاحيات</th><th>الإجراء</th></tr>
+                            </thead>
+                            <tbody id="usersTable">
+                                <!-- Dynamic -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div id="tab-workflow" class="tab-content">
+                <div class="card">
+                    <div class="card-header">
+                        <h3>🔄 مراحل سير العمل الافتراضية</h3>
+                        <button class="btn btn-success" style="width: auto; padding: 8px 20px;" onclick="openAddStageModal()">+ مرحلة جديدة</button>
+                    </div>
+                    <div class="card-body">
+                        <div class="workflow-container" id="workflowConfig">
+                            <!-- Dynamic -->
+                        </div>
+                        <p style="margin-top: 20px; color: #666; font-size: 14px;">
+                            💡 يمكنك تخصيص مراحل العمل لكل نوع من أنواع البلاغات. كل بلاغ يمر بهذه المراحل حتى الإغلاق.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Performance Review View -->
+        <div id="view-performance" class="view-section hidden">
+            <div class="card">
+                <div class="card-header">
+                    <h3>📈 تقييم الأداء</h3>
+                    <div>
+                        <select style="padding: 8px 12px; border: 2px solid #e0e0e0; border-radius: 8px; margin-left: 10px;" id="perfPeriod">
+                            <option value="month">هذا الشهر</option>
+                            <option value="quarter">هذا الربع</option>
+                            <option value="year">هذه السنة</option>
+                        </select>
+                        <button class="btn btn-info" style="width: auto; padding: 8px 20px;" onclick="exportPerformance()">📤 تصدير Excel</button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div id="performanceList">
+                        <!-- Dynamic -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- New Work Order Modal -->
+        <div class="modal-overlay" id="newWorkorderModal">
+            <div class="modal">
+                <div class="modal-header">
+                    <h3>📋 بلاغ صيانة جديد</h3>
+                    <button class="close-btn" onclick="closeModal('newWorkorderModal')">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <div class="form-row">
+                        <div class="form-group-full">
+                            <label>عنوان البلاغ</label>
+                            <input type="text" id="woTitle" placeholder="مثال: عطل في المكيف الرئيسي">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group-full">
+                            <label>نوع المشكلة</label>
+                            <select id="woType"></select>
+                        </div>
+                        <div class="form-group-full">
+                            <label>الأولوية</label>
+                            <select id="woPriority">
+                                <option value="critical">حرجة - Critical</option>
+                                <option value="high">عالية - High</option>
+                                <option value="medium">متوسطة - Medium</option>
+                                <option value="low">منخفضة - Low</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group-full">
+                            <label>الموقع / المعدات</label>
+                            <input type="text" id="woLocation" placeholder="مثال: المبنى A - الطابق 3">
+                        </div>
+                        <div class="form-group-full">
+                            <label>الفني المسؤول</label>
+                            <select id="woTechnician"></select>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group-full">
+                            <label>المهندس المتابع</label>
+                            <select id="woEngineer"></select>
+                        </div>
+                        <div class="form-group-full">
+                            <label>الـ SLA</label>
+                            <select id="woSLA"></select>
+                        </div>
+                    </div>
+                    <div class="form-group-full">
+                        <label>وصف المشكلة بالتفصيل</label>
+                        <textarea id="woDesc" placeholder="اشرح المشكلة بالتفصيل..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn" style="background: #eee; color: #333;" onclick="closeModal('newWorkorderModal')">إلغاء</button>
+                    <button class="btn btn-primary" onclick="submitWorkorder()">إرسال البلاغ</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Update Status Modal -->
+        <div class="modal-overlay" id="updateStatusModal">
+            <div class="modal">
+                <div class="modal-header">
+                    <h3>🔄 تحديث حالة البلاغ</h3>
+                    <button class="close-btn" onclick="closeModal('updateStatusModal')">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="updateWoId">
+                    <div class="form-group-full">
+                        <label>المرحلة الحالية</label>
+                        <select id="updateStage"></select>
+                    </div>
+                    <div class="form-group-full">
+                        <label>الحالة</label>
+                        <select id="updateStatus">
+                            <option value="pending">قيد الانتظار</option>
+                            <option value="progress">قيد التنفيذ</option>
+                            <option value="hold">متوقف مؤقتاً</option>
+                            <option value="done">مكتمل</option>
+                        </select>
+                    </div>
+                    <div class="form-group-full">
+                        <label>ملاحظات التحديث</label>
+                        <textarea id="updateNotes" placeholder="اشرح ما تم إنجازه أو سبب التوقف..."></textarea>
+                    </div>
+                    <div class="form-group-full">
+                        <label>نسبة الإنجاز (%)</label>
+                        <input type="range" id="updateProgress" min="0" max="100" value="0" oninput="document.getElementById('progressValue').textContent = this.value + '%'">
+                        <span id="progressValue">0%</span>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn" style="background: #eee; color: #333;" onclick="closeModal('updateStatusModal')">إلغاء</button>
+                    <button class="btn btn-primary" onclick="submitStatusUpdate()">تحديث</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+// ==================== DATA STORE ====================
+let currentUser = null;
+let workorders = [];
+let users = [];
+let slaConfigs = [];
+let problemTypes = [];
+let workflowStages = [];
+
+// Initialize demo data
+function initData() {
+    // Users
+    users = [
+        { id: 1, name: 'أحمد محمد', email: 'admin@cmms.com', role: 'admin', specialty: 'إدارة النظام', status: 'active', permissions: ['all'] },
+        { id: 2, name: 'محمد علي', email: 'engineer1@cmms.com', role: 'engineer', specialty: 'ميكانيكا', status: 'active', permissions: ['view', 'assign', 'review'] },
+        { id: 3, name: 'خالد محمود', email: 'engineer2@cmms.com', role: 'engineer', specialty: 'كهرباء', status: 'active', permissions: ['view', 'assign', 'review'] },
+        { id: 4, name: 'فهد عبدالله', email: 'tech1@cmms.com', role: 'technician', specialty: 'تكييف', status: 'active', permissions: ['view', 'update'] },
+        { id: 5, name: 'سعد Ibrahim', email: 'tech2@cmms.com', role: 'technician', specialty: 'سباكة', status: 'active', permissions: ['view', 'update'] },
+        { id: 6, name: 'ناصر عمر', email: 'tech3@cmms.com', role: 'technician', specialty: 'كهرباء', status: 'active', permissions: ['view', 'update'] },
+        { id: 7, name: 'عبدالرحمن', email: 'user@cmms.com', role: 'user', specialty: 'موظف', status: 'active', permissions: ['create', 'view_own'] }
+    ];
+
+    // SLA Configs
+    slaConfigs = [
+        { id: 1, name: 'SLA حرج - 4 ساعات', hours: 4, priority: 'critical', description: 'للأعطال الحرجة التي تؤثر على العمل بشكل كامل' },
+        { id: 2, name: 'SLA عالي - 8 ساعات', hours: 8, priority: 'high', description: 'للأعطال العالية الأولوية' },
+        { id: 3, name: 'SLA متوسط - 24 ساعة', hours: 24, priority: 'medium', description: 'للأعطال المتوسطة' },
+        { id: 4, name: 'SLA منخفض - 72 ساعة', hours: 72, priority: 'low', description: 'للأعطال المنخفضة الأولوية' }
+    ];
+
+    // Problem Types
+    problemTypes = [
+        { id: 1, name: 'عطل ميكانيكي', description: 'أعطال في الأجزاء الميكانيكية والمحركات', defaultSLA: 2 },
+        { id: 2, name: 'عطل كهربائي', description: 'مشاكل في التوصيلات واللوحات الكهربائية', defaultSLA: 2 },
+        { id: 3, name: 'تكييف وتبريد', description: 'أعطال أنظمة التكييف والتبريد', defaultSLA: 3 },
+        { id: 4, name: 'سباكة وصرف', description: 'مشاكل في شبكات المياه والصرف', defaultSLA: 3 },
+        { id: 5, name: 'نظافة عامة', description: 'مهام النظافة والتنظيف', defaultSLA: 4 },
+        { id: 6, name: 'صيانة وقائية', description: 'الصيانة الدورية الوقائية', defaultSLA: 3 }
+    ];
+
+    // Workflow Stages
+    workflowStages = [
+        { id: 1, name: 'استلام البلاغ', description: 'تم استلام البلاغ وتسجيله في النظام', autoAssign: false },
+        { id: 2, name: 'التوزيع والتوجيه', description: 'توزيع البلاغ على الفني المختص', autoAssign: true },
+        { id: 3, name: 'الفحص والتشخيص', description: 'فحص المشكلة وتحديد سبب العطل', autoAssign: false },
+        { id: 4, name: 'الإصلاح', description: 'تنفيذ عمليات الإصلاح والصيانة', autoAssign: false },
+        { id: 5, name: 'الاختبار', description: 'اختبار المعدات بعد الإصلاح', autoAssign: false },
+        { id: 6, name: 'الإغلاق', description: 'إغلاق البلاغ بعد التأكد من الحل', autoAssign: false }
+    ];
+
+    // Work Orders
+    const now = new Date();
+    workorders = [
+        {
+            id: 'WO-2024-001',
+            title: 'عطل في المكيف الرئيسي - المبنى A',
+            type: 3,
+            priority: 'high',
+            status: 'progress',
+            stage: 3,
+            technician: 4,
+            engineer: 2,
+            requester: 7,
+            location: 'المبنى A - الطابق 3 - قاعة الاجتماعات',
+            description: 'المكيف الرئيسي لا يعمل منذ صباح اليوم ودرجة الحرارة مرتفعة جداً',
+            sla: 2,
+            createdAt: new Date(now.getTime() - 48 * 60 * 60 * 1000).toISOString(),
+            updatedAt: new Date(now.getTime() - 4 * 60 * 60 * 1000).toISOString(),
+            closedAt: null,
+            timeline: [
+                { stage: 1, status: 'completed', by: 7, notes: 'تم استلام البلاغ وتسجيله', timestamp: new Date(now.getTime() - 48 * 60 * 60 * 1000).toISOString() },
+                { stage: 2, status: 'completed', by: 2, notes: 'تم توجيه البلاغ للفني فهد - تخصص تكييف', timestamp: new Date(now.getTime() - 46 * 60 * 60 * 1000).toISOString() },
+                { stage: 3, status: 'progress', by: 4, notes: 'جاري فحص المكيف وتحديد سبب العطل - يبدو أن المشكلة في الضاغط', timestamp: new Date(now.getTime() - 4 * 60 * 60 * 1000).toISOString() }
+            ],
+            progress: 45
+        },
+        {
+            id: 'WO-2024-002',
+            title: 'انقطاع كهرباء في المستودع',
+            type: 2,
+            priority: 'critical',
+            status: 'done',
+            stage: 6,
+            technician: 6,
+            engineer: 3,
+            requester: 7,
+            location: 'المستودع الرئيسي - المنطقة الجنوبية',
+            description: 'انقطاع تام للكهرباء في المستودع الرئيسي يؤثر على التشغيل',
+            sla: 1,
+            createdAt: new Date(now.getTime() - 72 * 60 * 60 * 1000).toISOString(),
+            updatedAt: new Date(now.getTime() - 68 * 60 * 60 * 1000).toISOString(),
+            closedAt: new Date(now.getTime() - 68 * 60 * 60 * 1000).toISOString(),
+            timeline: [
+                { stage: 1, status: 'completed', by: 7, notes: 'بلاغ عاجل - انقطاع كهرباء', timestamp: new Date(now.getTime() - 72 * 60 * 60 * 1000).toISOString() },
+                { stage: 2, status: 'completed', by: 3, notes: 'توجيه الفني ناصر للموقع فوراً', timestamp: new Date(now.getTime() - 71 * 60 * 60 * 1000).toISOString() },
+                { stage: 3, status: 'completed', by: 6, notes: 'تم التشخيص: عطل في القاطع الرئيسي', timestamp: new Date(now.getTime() - 70 * 60 * 60 * 1000).toISOString() },
+                { stage: 4, status: 'completed', by: 6, notes: 'تم استبدال القاطع وإعادة التوصيل', timestamp: new Date(now.getTime() - 69 * 60 * 60 * 1000).toISOString() },
+                { stage: 5, status: 'completed', by: 6, notes: 'تم اختبار التوصيلات والكهرباء تعمل بشكل طبيعي', timestamp: new Date(now.getTime() - 68.5 * 60 * 60 * 1000).toISOString() },
+                { stage: 6, status: 'completed', by: 3, notes: 'تم الإغلاق بعد التأكد من سلامة التوصيلات', timestamp: new Date(now.getTime() - 68 * 60 * 60 * 1000).toISOString() }
+            ],
+            progress: 100
+        },
+        {
+            id: 'WO-2024-003',
+            title: 'تسرب مياه في دورة المياه',
+            type: 4,
+            priority: 'medium',
+            status: 'hold',
+            stage: 4,
+            technician: 5,
+            engineer: 2,
+            requester: 7,
+            location: 'المبنى B - دورة مياه الطابق 2',
+            description: 'تسرب مياه من الحوض يحتاج لاستبدال الخلاط',
+            sla: 3,
+            createdAt: new Date(now.getTime() - 120 * 60 * 60 * 1000).toISOString(),
+            updatedAt: new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString(),
+            closedAt: null,
+            timeline: [
+                { stage: 1, status: 'completed', by: 7, notes: 'تم استلام البلاغ', timestamp: new Date(now.getTime() - 120 * 60 * 60 * 1000).toISOString() },
+                { stage: 2, status: 'completed', by: 2, notes: 'توجيه الفني سعد', timestamp: new Date(now.getTime() - 118 * 60 * 60 * 1000).toISOString() },
+                { stage: 3, status: 'completed', by: 5, notes: 'تم الفحص - يحتاج خلاط جديد', timestamp: new Date(now.getTime() - 116 * 60 * 60 * 1000).toISOString() },
+                { stage: 4, status: 'hold', by: 5, notes: 'متوقف - في انتظار وصول قطعة الغيار (الخلاط) من المورد', timestamp: new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString() }
+            ],
+            progress: 60
+        },
+        {
+            id: 'WO-2024-004',
+            title: 'صيانة وقائية لمولد الكهرباء',
+            type: 6,
+            priority: 'low',
+            status: 'pending',
+            stage: 1,
+            technician: null,
+            engineer: 3,
+            requester: 1,
+            location: 'غرفة المولدات - المبنى الرئيسي',
+            description: 'الصيانة الدورية الشهرية للمولد الاحتياطي',
+            sla: 4,
+            createdAt: new Date(now.getTime() - 12 * 60 * 60 * 1000).toISOString(),
+            updatedAt: new Date(now.getTime() - 12 * 60 * 60 * 1000).toISOString(),
+            closedAt: null,
+            timeline: [
+                { stage: 1, status: 'pending', by: 1, notes: 'تم إنشاء طلب الصيانة الوقائية', timestamp: new Date(now.getTime() - 12 * 60 * 60 * 1000).toISOString() }
+            ],
+            progress: 0
+        },
+        {
+            id: 'WO-2024-005',
+            title: 'عطل في مصعد الموظفين',
+            type: 1,
+            priority: 'high',
+            status: 'progress',
+            stage: 4,
+            technician: 4,
+            engineer: 2,
+            requester: 7,
+            location: 'المبنى A - المصعد الخلفي',
+            description: 'المصعد يتوقف بين الأدوار ويصدر صوت غريب',
+            sla: 2,
+            createdAt: new Date(now.getTime() - 36 * 60 * 60 * 1000).toISOString(),
+            updatedAt: new Date(now.getTime() - 2 * 60 * 60 * 1000).toISOString(),
+            closedAt: null,
+            timeline: [
+                { stage: 1, status: 'completed', by: 7, notes: 'تم الاستلام', timestamp: new Date(now.getTime() - 36 * 60 * 60 * 1000).toISOString() },
+                { stage: 2, status: 'completed', by: 2, notes: 'تم التوجيه', timestamp: new Date(now.getTime() - 35 * 60 * 60 * 1000).toISOString() },
+                { stage: 3, status: 'completed', by: 4, notes: 'المشكلة في نظام التحكم بالأبواب', timestamp: new Date(now.getTime() - 34 * 60 * 60 * 1000).toISOString() },
+                { stage: 4, status: 'progress', by: 4, notes: 'جاري إصلاح نظام التحكم وبرمجته من جديد', timestamp: new Date(now.getTime() - 2 * 60 * 60 * 1000).toISOString() }
+            ],
+            progress: 75
+        }
+    ];
+}
+
+// ==================== AUTH ====================
+function login() {
+    const role = document.getElementById('loginRole').value;
+    const email = document.getElementById('loginEmail').value;
+    const password = document.getElementById('loginPassword').value;
+
+    // Simple validation
+    const user = users.find(u => u.email === email) || users.find(u => u.role === role);
+    if (!user) {
+        showToast('بيانات الدخول غير صحيحة', 'error');
+        return;
+    }
+
+    currentUser = user;
+    document.getElementById('loginScreen').style.display = 'none';
+    document.getElementById('appContainer').style.display = 'block';
+
+    document.getElementById('userName').textContent = user.name;
+    document.getElementById('userRole').textContent = getRoleName(user.role);
+    document.getElementById('userAvatar').textContent = user.name.charAt(0);
+    document.getElementById('userRoleDisplay').textContent = getRoleName(user.role);
+
+    setupNavigation();
+    showView('dashboard');
+    updateDashboard();
+    showToast('مرحباً ' + user.name + '! تم تسجيل الدخول بنجاح', 'success');
+}
+
+function logout() {
+    currentUser = null;
+    document.getElementById('loginScreen').style.display = 'flex';
+    document.getElementById('appContainer').style.display = 'none';
+    document.getElementById('loginEmail').value = '';
+    document.getElementById('loginPassword').value = '';
+}
+
+function getRoleName(role) {
+    const roles = { admin: 'مدير النظام', engineer: 'مهندس', technician: 'فني', user: 'مستخدم' };
+    return roles[role] || role;
+}
+
+// ==================== NAVIGATION ====================
+function setupNavigation() {
+    const nav = document.getElementById('navMenu');
+    nav.innerHTML = '';
+
+    const items = [
+        { id: 'dashboard', icon: '📊', label: 'لوحة التحكم', roles: ['admin', 'engineer', 'technician', 'user'] },
+        { id: 'workorders', icon: '📋', label: 'بلاغات الصيانة', roles: ['admin', 'engineer', 'technician', 'user'] },
+        { id: 'config', icon: '⚙️', label: 'إعدادات النظام', roles: ['admin'] },
+        { id: 'performance', icon: '📈', label: 'تقييم الأداء', roles: ['admin', 'engineer'] }
+    ];
+
+    items.forEach(item => {
+        if (item.roles.includes(currentUser.role)) {
+            const li = document.createElement('li');
+            li.className = 'nav-item';
+            li.setAttribute('data-view', item.id);
+            li.innerHTML = `<span>${item.icon}</span> ${item.label}`;
+            li.onclick = () => showView(item.id);
+            nav.appendChild(li);
+        }
+    });
+}
+
+function showView(viewId) {
+    // Hide all views
+    document.querySelectorAll('.view-section').forEach(v => v.classList.add('hidden'));
+    document.getElementById('view-' + viewId).classList.remove('hidden');
+
+    // Update nav active state
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    document.querySelector('.nav-item[data-view="' + viewId + '"]').classList.add('active');
+
+    // Update page title
+    const titles = {
+        dashboard: 'لوحة التحكم',
+        workorders: 'بلاغات الصيانة',
+        'workorder-detail': 'تفاصيل البلاغ',
+        config: 'إعدادات النظام',
+        performance: 'تقييم الأداء'
+    };
+    document.getElementById('pageTitle').textContent = titles[viewId] || viewId;
+
+    // Refresh data
+    if (viewId === 'dashboard') updateDashboard();
+    if (viewId === 'workorders') renderWorkorders();
+    if (viewId === 'config') renderConfig();
+    if (viewId === 'performance') renderPerformance();
+}
+
+// ==================== DASHBOARD ====================
+function updateDashboard() {
+    document.getElementById('statTotal').textContent = workorders.length;
+    document.getElementById('statPending').textContent = workorders.filter(w => w.status === 'pending').length;
+    document.getElementById('statProgress').textContent = workorders.filter(w => w.status === 'progress').length;
+    document.getElementById('statClosed').textContent = workorders.filter(w => w.status === 'done').length;
+
+    const overdue = workorders.filter(w => {
+        if (w.status === 'done') return false;
+        const sla = slaConfigs.find(s => s.id === w.sla);
+        if (!sla) return false;
+        const created = new Date(w.createdAt);
+        const deadline = new Date(created.getTime() + sla.hours * 60 * 60 * 1000);
+        return new Date() > deadline;
+    }).length;
+    document.getElementById('statOverdue').textContent = overdue;
+
+    // Average resolution time
+    const closed = workorders.filter(w => w.closedAt);
+    let avgHours = 0;
+    if (closed.length > 0) {
+        const totalHours = closed.reduce((sum, w) => {
+            const created = new Date(w.createdAt);
+            const closed = new Date(w.closedAt);
+            return sum + (closed - created) / (1000 * 60 * 60);
+        }, 0);
+        avgHours = Math.round(totalHours / closed.length);
+    }
+    document.getElementById('statAvgTime').textContent = avgHours + 'h';
+
+    // Recent workorders table
+    const tbody = document.getElementById('dashboardWorkorders');
+    tbody.innerHTML = '';
+    workorders.slice(0, 5).forEach(wo => {
+        const type = problemTypes.find(t => t.id === wo.type);
+        const tech = users.find(u => u.id === wo.technician);
+        const eng = users.find(u => u.id === wo.engineer);
+        const stage = workflowStages.find(s => s.id === wo.stage);
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td><strong>${wo.id}</strong></td>
+            <td>${wo.title}</td>
+            <td><span class="badge badge-${wo.priority}">${getPriorityName(wo.priority)}</span></td>
+            <td><span class="badge badge-${wo.status}">${getStatusName(wo.status)}</span></td>
+            <td>${tech ? tech.name : '-'}</td>
+            <td>${eng ? eng.name : '-'}</td>
+            <td>${stage ? stage.name : '-'}</td>
+            <td><button class="btn btn-info" style="width: auto; padding: 6px 12px; font-size: 12px;" onclick="viewWorkorder('${wo.id}')">عرض</button></td>
+        `;
+        tbody.appendChild(tr);
+    });
+}
+
+// ==================== WORK ORDERS ====================
+function renderWorkorders() {
+    const tbody = document.getElementById('workordersTable');
+    tbody.innerHTML = '';
+
+    const filterStatus = document.getElementById('filterStatus').value;
+    const search = document.getElementById('searchWorkorders').value.toLowerCase();
+
+    let filtered = workorders;
+    if (filterStatus) filtered = filtered.filter(w => w.status === filterStatus);
+    if (search) filtered = filtered.filter(w => w.title.toLowerCase().includes(search) || w.id.toLowerCase().includes(search));
+
+    filtered.forEach(wo => {
+        const type = problemTypes.find(t => t.id === wo.type);
+        const tech = users.find(u => u.id === wo.technician);
+        const eng = users.find(u => u.id === wo.engineer);
+
+        const tr = document.createElement('tr');
+        tr.className = 'priority-' + wo.priority;
+        tr.innerHTML = `
+            <td><strong>${wo.id}</strong></td>
+            <td>${wo.title}</td>
+            <td>${type ? type.name : '-'}</td>
+            <td><span class="badge badge-${wo.priority}">${getPriorityName(wo.priority)}</span></td>
+            <td><span class="badge badge-${wo.status}">${getStatusName(wo.status)}</span></td>
+            <td>${tech ? tech.name : '-'}</td>
+            <td>${eng ? eng.name : '-'}</td>
+            <td>${formatDate(wo.createdAt)}</td>
+            <td>
+                <button class="btn btn-info" style="width: auto; padding: 6px 12px; font-size: 12px;" onclick="viewWorkorder('${wo.id}')">عرض</button>
+            </td>
+        `;
+        tbody.appendChild(tr);
+    });
+}
+
+function filterWorkorders() {
+    renderWorkorders();
+}
+
+function getPriorityName(p) {
+    const names = { critical: 'حرجة', high: 'عالية', medium: 'متوسطة', low: 'منخفضة' };
+    return names[p] || p;
+}
+
+function getStatusName(s) {
+    const names = { pending: 'قيد الانتظار', progress: 'قيد التنفيذ', hold: 'متوقف', done: 'مكتمل' };
+    return names[s] || s;
+}
+
+function formatDate(iso) {
+    if (!iso) return '-';
+    const d = new Date(iso);
+    return d.toLocaleDateString('ar-SA') + ' ' + d.toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' });
+}
+
+// ==================== WORK ORDER DETAIL ====================
+function viewWorkorder(id) {
+    const wo = workorders.find(w => w.id === id);
+    if (!wo) return;
+
+    document.getElementById('detailTitle').textContent = 'تفاصيل البلاغ ' + wo.id;
+    document.getElementById('detailSubtitle').textContent = 'تم الإنشاء: ' + formatDate(wo.createdAt);
+    document.getElementById('detailDesc').textContent = wo.description;
+    document.getElementById('detailLocation').textContent = wo.location;
+
+    const type = problemTypes.find(t => t.id === wo.type);
+    document.getElementById('detailType').textContent = type ? type.name : '-';
+    document.getElementById('detailPriority').innerHTML = `<span class="badge badge-${wo.priority}">${getPriorityName(wo.priority)}</span>`;
+
+    const sla = slaConfigs.find(s => s.id === wo.sla);
+    document.getElementById('detailSLA').textContent = sla ? sla.name : '-';
+
+    // Time left
+    if (wo.status !== 'done' && sla) {
+        const created = new Date(wo.createdAt);
+        const deadline = new Date(created.getTime() + sla.hours * 60 * 60 * 1000);
+        const now = new Date();
+        const diff = deadline - now;
+        if (diff > 0) {
+            const hours = Math.floor(diff / (1000 * 60 * 60));
+            const mins = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+            document.getElementById('detailTimeLeft').innerHTML = `<span style="color: #4caf50;">${hours}h ${mins}m متبقي</span>`;
+        } else {
+            document.getElementById('detailTimeLeft').innerHTML = `<span style="color: #f44336;">متجاوز بـ ${Math.abs(Math.floor(diff / (1000 * 60 * 60)))} ساعة!</span>`;
+        }
+    } else {
+        document.getElementById('detailTimeLeft').textContent = wo.status === 'done' ? 'تم الإغلاق' : '-';
+    }
+
+    const tech = users.find(u => u.id === wo.technician);
+    const eng = users.find(u => u.id === wo.engineer);
+    const req = users.find(u => u.id === wo.requester);
+
+    document.getElementById('detailTechnician').textContent = tech ? tech.name + ' (' + tech.specialty + ')' : 'غير محدد';
+    document.getElementById('detailEngineer').textContent = eng ? eng.name + ' (' + eng.specialty + ')' : 'غير محدد';
+    document.getElementById('detailRequester').textContent = req ? req.name : '-';
+    document.getElementById('detailStatus').innerHTML = `<span class="badge badge-${wo.status}">${getStatusName(wo.status)}</span> (${wo.progress}%)`;
+
+    // Workflow visualization
+    renderWorkflow(wo);
+
+    // Timeline
+    renderTimeline(wo);
+
+    // Actions based on role
+    renderWorkorderActions(wo);
+
+    showView('workorder-detail');
+}
+
+function renderWorkflow(wo) {
+    const container = document.getElementById('workflowSteps');
+    container.innerHTML = '';
+
+    workflowStages.forEach((stage, index) => {
+        const timelineEntry = wo.timeline.find(t => t.stage === stage.id);
+        let status = 'pending';
+        if (timelineEntry) status = timelineEntry.status;
+        else if (index < wo.stage - 1) status = 'completed';
+
+        const stepDiv = document.createElement('div');
+        stepDiv.className = 'workflow-step';
+
+        const circleClass = status === 'completed' ? 'completed' : (status === 'progress' ? 'active' : (status === 'hold' ? 'hold' : ''));
+        const assignee = timelineEntry ? users.find(u => u.id === timelineEntry.by) : null;
+
+        stepDiv.innerHTML = `
+            <div class="step-circle ${circleClass}">${index + 1}</div>
+            <div class="step-label">${stage.name}</div>
+            ${assignee ? `<div class="step-assignee">${assignee.name}</div>` : ''}
+            ${timelineEntry ? `<div class="step-date">${formatDate(timelineEntry.timestamp)}</div>` : ''}
+        `;
+
+        container.appendChild(stepDiv);
+
+        if (index < workflowStages.length - 1) {
+            const connector = document.createElement('div');
+            connector.className = 'workflow-connector ' + (status === 'completed' ? 'completed' : (status === 'progress' ? 'active' : ''));
+            container.appendChild(connector);
+        }
+    });
+}
+
+function renderTimeline(wo) {
+    const container = document.getElementById('detailTimeline');
+    container.innerHTML = '';
+
+    wo.timeline.forEach(entry => {
+        const stage = workflowStages.find(s => s.id === entry.stage);
+        const user = users.find(u => u.id === entry.by);
+
+        const item = document.createElement('div');
+        item.className = 'timeline-item';
+        item.innerHTML = `
+            <div class="timeline-dot ${entry.status}"></div>
+            <div class="timeline-content">
+                <div class="timeline-title">${stage ? stage.name : ''} - ${getStatusName(entry.status)}</div>
+                <div class="timeline-meta">${user ? user.name : ''} | ${formatDate(entry.timestamp)}</div>
+                ${entry.notes ? `<div style="margin-top: 8px; color: #555; font-size: 13px;">${entry.notes}</div>` : ''}
+            </div>
+        `;
+        container.appendChild(item);
+    });
+}
+
+function renderWorkorderActions(wo) {
+    const container = document.getElementById('workorderActions');
+    container.innerHTML = '';
+
+    if (wo.status === 'done') {
+        container.innerHTML = '<div style="text-align: center; color: #4caf50; font-size: 18px; font-weight: bold;">✅ تم إغلاق هذا البلاغ</div>';
+        return;
+    }
+
+    let buttons = '';
+
+    if (currentUser.role === 'admin' || currentUser.role === 'engineer') {
+        buttons += `<button class="btn btn-primary" style="width: auto; padding: 10px 25px; margin-left: 10px;" onclick="openUpdateModal('${wo.id}')">🔄 تحديث الحالة</button>`;
+    }
+
+    if (currentUser.role === 'technician' && wo.technician === currentUser.id) {
+        buttons += `<button class="btn btn-primary" style="width: auto; padding: 10px 25px; margin-left: 10px;" onclick="openUpdateModal('${wo.id}')">🔄 تحديث تقدم العمل</button>`;
+    }
+
+    if (currentUser.role === 'admin' || currentUser.role === 'engineer') {
+        buttons += `<button class="btn btn-success" style="width: auto; padding: 10px 25px; margin-left: 10px;" onclick="closeWorkorder('${wo.id}')">✅ إغلاق البلاغ</button>`;
+    }
+
+    container.innerHTML = buttons || '<div style="color: #666;">لا يوجد إجراءات متاحة لدورك الحالي</div>';
+}
+
+// ==================== MODALS ====================
+function openNewWorkorderModal() {
+    // Populate selects
+    const typeSelect = document.getElementById('woType');
+    typeSelect.innerHTML = problemTypes.map(t => `<option value="${t.id}">${t.name}</option>`).join('');
+
+    const techSelect = document.getElementById('woTechnician');
+    techSelect.innerHTML = '<option value="">-- اختر فني --</option>' + 
+        users.filter(u => u.role === 'technician').map(u => `<option value="${u.id}">${u.name} (${u.specialty})</option>`).join('');
+
+    const engSelect = document.getElementById('woEngineer');
+    engSelect.innerHTML = '<option value="">-- اختر مهندس --</option>' + 
+        users.filter(u => u.role === 'engineer').map(u => `<option value="${u.id}">${u.name} (${u.specialty})</option>`).join('');
+
+    const slaSelect = document.getElementById('woSLA');
+    slaSelect.innerHTML = slaConfigs.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+
+    document.getElementById('newWorkorderModal').classList.add('active');
+}
+
+function submitWorkorder() {
+    const title = document.getElementById('woTitle').value;
+    const type = parseInt(document.getElementById('woType').value);
+    const priority = document.getElementById('woPriority').value;
+    const location = document.getElementById('woLocation').value;
+    const technician = document.getElementById('woTechnician').value;
+    const engineer = document.getElementById('woEngineer').value;
+    const sla = parseInt(document.getElementById('woSLA').value);
+    const desc = document.getElementById('woDesc').value;
+
+    if (!title || !location || !desc) {
+        showToast('يرجى ملء جميع الحقول المطلوبة', 'error');
+        return;
+    }
+
+    const newId = 'WO-2024-' + String(workorders.length + 1).padStart(3, '0');
+    const now = new Date().toISOString();
+
+    const newWo = {
+        id: newId,
+        title,
+        type,
+        priority,
+        status: 'pending',
+        stage: 1,
+        technician: technician ? parseInt(technician) : null,
+        engineer: engineer ? parseInt(engineer) : null,
+        requester: currentUser.id,
+        location,
+        description: desc,
+        sla,
+        createdAt: now,
+        updatedAt: now,
+        closedAt: null,
+        timeline: [
+            { stage: 1, status: 'pending', by: currentUser.id, notes: 'تم إنشاء البلاغ: ' + title, timestamp: now }
+        ],
+        progress: 0
+    };
+
+    workorders.unshift(newWo);
+    closeModal('newWorkorderModal');
+    showToast('تم إنشاء البلاغ بنجاح: ' + newId, 'success');
+
+    // Reset form
+    document.getElementById('woTitle').value = '';
+    document.getElementById('woLocation').value = '';
+    document.getElementById('woDesc').value = '';
+
+    if (document.getElementById('view-workorders').classList.contains('hidden') === false) {
+        renderWorkorders();
+    } else {
+        updateDashboard();
+    }
+}
+
+function openUpdateModal(woId) {
+    const wo = workorders.find(w => w.id === woId);
+    if (!wo) return;
+
+    document.getElementById('updateWoId').value = woId;
+
+    const stageSelect = document.getElementById('updateStage');
+    stageSelect.innerHTML = workflowStages.map(s => 
+        `<option value="${s.id}" ${s.id === wo.stage ? 'selected' : ''}>${s.name}</option>`
+    ).join('');
+
+    document.getElementById('updateStatus').value = wo.status;
+    document.getElementById('updateNotes').value = '';
+    document.getElementById('updateProgress').value = wo.progress;
+    document.getElementById('progressValue').textContent = wo.progress + '%';
+
+    document.getElementById('updateStatusModal').classList.add('active');
+}
+
+function submitStatusUpdate() {
+    const woId = document.getElementById('updateWoId').value;
+    const wo = workorders.find(w => w.id === woId);
+    if (!wo) return;
+
+    const stage = parseInt(document.getElementById('updateStage').value);
+    const status = document.getElementById('updateStatus').value;
+    const notes = document.getElementById('updateNotes').value;
+    const progress = parseInt(document.getElementById('updateProgress').value);
+
+    wo.stage = stage;
+    wo.status = status;
+    wo.progress = progress;
+    wo.updatedAt = new Date().toISOString();
+
+    wo.timeline.push({
+        stage,
+        status,
+        by: currentUser.id,
+        notes: notes || 'تحديث الحالة',
+        timestamp: new Date().toISOString()
+    });
+
+    closeModal('updateStatusModal');
+    showToast('تم تحديث الحالة بنجاح', 'success');
+
+    if (document.getElementById('view-workorder-detail').classList.contains('hidden') === false) {
+        viewWorkorder(woId);
+    }
+    renderWorkorders();
+    updateDashboard();
+}
+
+function closeWorkorder(woId) {
+    const wo = workorders.find(w => w.id === woId);
+    if (!wo) return;
+
+    wo.status = 'done';
+    wo.stage = 6;
+    wo.progress = 100;
+    wo.closedAt = new Date().toISOString();
+    wo.updatedAt = new Date().toISOString();
+
+    wo.timeline.push({
+        stage: 6,
+        status: 'completed',
+        by: currentUser.id,
+        notes: 'تم إغلاق البلاغ بعد التأكد من الحل',
+        timestamp: new Date().toISOString()
+    });
+
+    showToast('تم إغلاق البلاغ بنجاح', 'success');
+    viewWorkorder(woId);
+    updateDashboard();
+}
+
+function closeModal(modalId) {
+    document.getElementById(modalId).classList.remove('active');
+}
+
+// ==================== CONFIG ====================
+function switchTab(tabId) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+
+    event.target.classList.add('active');
+    document.getElementById(tabId).classList.add('active');
+}
+
+function renderConfig() {
+    // SLA
+    const slaList = document.getElementById('slaList');
+    slaList.innerHTML = slaConfigs.map(sla => `
+        <div class="sla-item">
+            <div class="sla-info">
+                <h4>${sla.name}</h4>
+                <p>${sla.description} - المدة: ${sla.hours} ساعة</p>
+            </div>
+            <div>
+                <span class="badge badge-${sla.priority}">${getPriorityName(sla.priority)}</span>
+            </div>
+        </div>
+    `).join('');
+
+    // Types
+    const typesTable = document.getElementById('typesTable');
+    typesTable.innerHTML = problemTypes.map(type => {
+        const sla = slaConfigs.find(s => s.id === type.defaultSLA);
+        return `
+            <tr>
+                <td><strong>${type.name}</strong></td>
+                <td>${type.description}</td>
+                <td>${sla ? sla.name : '-'}</td>
+                <td><button class="btn btn-warning" style="width: auto; padding: 6px 12px; font-size: 12px;">تعديل</button></td>
+            </tr>
+        `;
+    }).join('');
+
+    // Users
+    const usersTable = document.getElementById('usersTable');
+    usersTable.innerHTML = users.map(user => `
+        <tr>
+            <td><strong>${user.name}</strong></td>
+            <td>${user.email}</td>
+            <td><span class="badge badge-info">${getRoleName(user.role)}</span></td>
+            <td>${user.specialty}</td>
+            <td><span class="badge badge-done">${user.status === 'active' ? 'نشط' : 'غير نشط'}</span></td>
+            <td>${user.permissions.join(', ')}</td>
+            <td><button class="btn btn-warning" style="width: auto; padding: 6px 12px; font-size: 12px;">تعديل</button></td>
+        </tr>
+    `).join('');
+
+    // Workflow
+    const workflowConfig = document.getElementById('workflowConfig');
+    workflowConfig.innerHTML = '';
+    workflowStages.forEach((stage, index) => {
+        const stepDiv = document.createElement('div');
+        stepDiv.className = 'workflow-step';
+        stepDiv.innerHTML = `
+            <div class="step-circle">${index + 1}</div>
+            <div class="step-label">${stage.name}</div>
+            <div class="step-assignee" style="font-size: 11px; color: #666; max-width: 120px; text-align: center;">${stage.description}</div>
+        `;
+        workflowConfig.appendChild(stepDiv);
+
+        if (index < workflowStages.length - 1) {
+            const connector = document.createElement('div');
+            connector.className = 'workflow-connector completed';
+            workflowConfig.appendChild(connector);
+        }
+    });
+}
+
+// ==================== PERFORMANCE ====================
+function renderPerformance() {
+    const container = document.getElementById('performanceList');
+    container.innerHTML = '';
+
+    // Calculate performance for technicians and engineers
+    const techUsers = users.filter(u => u.role === 'technician' || u.role === 'engineer');
+
+    techUsers.forEach(user => {
+        const userWorkorders = workorders.filter(w => w.technician === user.id || w.engineer === user.id);
+        const closed = userWorkorders.filter(w => w.status === 'done');
+        const totalTime = closed.reduce((sum, w) => {
+            const created = new Date(w.createdAt);
+            const closed = new Date(w.closedAt);
+            return sum + (closed - created) / (1000 * 60 * 60);
+        }, 0);
+
+        const avgTime = closed.length > 0 ? (totalTime / closed.length).toFixed(1) : 0;
+        const completionRate = userWorkorders.length > 0 ? ((closed.length / userWorkorders.length) * 100).toFixed(0) : 0;
+        const onTime = closed.filter(w => {
+            const sla = slaConfigs.find(s => s.id === w.sla);
+            if (!sla) return true;
+            const created = new Date(w.createdAt);
+            const closedDate = new Date(w.closedAt);
+            const deadline = new Date(created.getTime() + sla.hours * 60 * 60 * 1000);
+            return closedDate <= deadline;
+        }).length;
+
+        const onTimeRate = closed.length > 0 ? ((onTime / closed.length) * 100).toFixed(0) : 0;
+
+        // Rating
+        let rating = '⭐⭐⭐';
+        if (completionRate > 90 && onTimeRate > 90) rating = '⭐⭐⭐⭐⭐';
+        else if (completionRate > 75 && onTimeRate > 75) rating = '⭐⭐⭐⭐';
+        else if (completionRate < 50) rating = '⭐⭐';
+
+        const card = document.createElement('div');
+        card.className = 'performance-card';
+        card.innerHTML = `
+            <div class="perf-header">
+                <div>
+                    <span class="perf-name">${user.name}</span>
+                    <span class="perf-role">${getRoleName(user.role)} - ${user.specialty}</span>
+                </div>
+                <div class="rating">${rating}</div>
+            </div>
+            <div class="perf-stats">
+                <div class="perf-stat">
+                    <div class="perf-stat-value">${userWorkorders.length}</div>
+                    <div class="perf-stat-label">إجمالي المهام</div>
+                </div>
+                <div class="perf-stat">
+                    <div class="perf-stat-value">${closed.length}</div>
+                    <div class="perf-stat-label">المغلقة</div>
+                </div>
+                <div class="perf-stat">
+                    <div class="perf-stat-value">${avgTime}h</div>
+                    <div class="perf-stat-label">متوسط وقت الإصلاح</div>
+                </div>
+                <div class="perf-stat">
+                    <div class="perf-stat-value">${onTimeRate}%</div>
+                    <div class="perf-stat-label">الالتزام بالـ SLA</div>
+                </div>
+            </div>
+            <div style="margin-top: 15px; padding-top: 15px; border-top: 1px solid #eee;">
+                <div style="display: flex; justify-content: space-between; font-size: 13px; color: #666;">
+                    <span>معدل الإنجاز: <strong style="color: #3949ab;">${completionRate}%</strong></span>
+                    <span>متوسط التقييم: <strong style="color: #ff9800;">${rating}</strong></span>
+                </div>
+            </div>
+        `;
+        container.appendChild(card);
+    });
+}
+
+// ==================== EXPORT ====================
+function exportWorkorders() {
+    const data = workorders.map(wo => {
+        const type = problemTypes.find(t => t.id === wo.type);
+        const tech = users.find(u => u.id === wo.technician);
+        const eng = users.find(u => u.id === wo.engineer);
+        const sla = slaConfigs.find(s => s.id === wo.sla);
+
+        let repairTime = '';
+        if (wo.closedAt) {
+            const created = new Date(wo.createdAt);
+            const closed = new Date(wo.closedAt);
+            const hours = ((closed - created) / (1000 * 60 * 60)).toFixed(1);
+            repairTime = hours + ' ساعة';
+        }
+
+        return {
+            'رقم البلاغ': wo.id,
+            'العنوان': wo.title,
+            'النوع': type ? type.name : '',
+            'الأولوية': getPriorityName(wo.priority),
+            'الحالة': getStatusName(wo.status),
+            'الفني': tech ? tech.name : '',
+            'المهندس': eng ? eng.name : '',
+            'الموقع': wo.location,
+            'SLA': sla ? sla.name : '',
+            'تاريخ الإنشاء': formatDate(wo.createdAt),
+            'تاريخ الإغلاق': wo.closedAt ? formatDate(wo.closedAt) : '',
+            'وقت الإصلاح': repairTime,
+            'نسبة الإنجاز': wo.progress + '%',
+            'الوصف': wo.description
+        };
+    });
+
+    const ws = XLSX.utils.json_to_sheet(data);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'بلاغات الصيانة');
+    XLSX.writeFile(wb, 'CMMS_Workorders_' + new Date().toISOString().split('T')[0] + '.xlsx');
+
+    showToast('تم تصدير البلاغات بنجاح!', 'success');
+}
+
+function exportPerformance() {
+    const techUsers = users.filter(u => u.role === 'technician' || u.role === 'engineer');
+
+    const data = techUsers.map(user => {
+        const userWorkorders = workorders.filter(w => w.technician === user.id || w.engineer === user.id);
+        const closed = userWorkorders.filter(w => w.status === 'done');
+
+        let totalRepairTime = 0;
+        closed.forEach(w => {
+            const created = new Date(w.createdAt);
+            const closedDate = new Date(w.closedAt);
+            totalRepairTime += (closedDate - created) / (1000 * 60 * 60);
+        });
+
+        const avgTime = closed.length > 0 ? (totalRepairTime / closed.length).toFixed(1) : 0;
+        const completionRate = userWorkorders.length > 0 ? ((closed.length / userWorkorders.length) * 100).toFixed(0) : 0;
+
+        const onTime = closed.filter(w => {
+            const sla = slaConfigs.find(s => s.id === w.sla);
+            if (!sla) return true;
+            const created = new Date(w.createdAt);
+            const closedDate = new Date(w.closedAt);
+            const deadline = new Date(created.getTime() + sla.hours * 60 * 60 * 1000);
+            return closedDate <= deadline;
+        }).length;
+
+        const onTimeRate = closed.length > 0 ? ((onTime / closed.length) * 100).toFixed(0) : 0;
+
+        return {
+            'الاسم': user.name,
+            'الدور': getRoleName(user.role),
+            'التخصص': user.specialty,
+            'إجمالي المهام': userWorkorders.length,
+            'المهام المغلقة': closed.length,
+            'متوسط وقت الإصلاح (ساعة)': avgTime,
+            'معدل الإنجاز %': completionRate,
+            'الالتزام بالـ SLA %': onTimeRate,
+            'التقييم': completionRate > 90 && onTimeRate > 90 ? 'ممتاز' : completionRate > 75 ? 'جيد' : 'يحتاج تحسين'
+        };
+    });
+
+    const ws = XLSX.utils.json_to_sheet(data);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'تقييم الأداء');
+    XLSX.writeFile(wb, 'CMMS_Performance_' + new Date().toISOString().split('T')[0] + '.xlsx');
+
+    showToast('تم تصدير تقرير الأداء بنجاح!', 'success');
+}
+
+// ==================== UTILS ====================
+function showToast(message, type) {
+    const container = document.getElementById('toastContainer');
+    const toast = document.createElement('div');
+    toast.className = 'toast ' + type;
+    toast.innerHTML = type === 'success' ? '✅ ' + message : '❌ ' + message;
+    container.appendChild(toast);
+
+    setTimeout(() => {
+        toast.remove();
+    }, 3000);
+}
+
+// ==================== INIT ====================
+document.addEventListener('DOMContentLoaded', function() {
+    initData();
+});
+</script>
+
+</body>
+</html>
